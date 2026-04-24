@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2048 跨平台支援滑鼠拖曳版</title>
+    <style>
+        :root {
+            --bg-color: #bbada0;
+            --grid-bg: #cdc1b4;
+            --text-dark: #776e65;
+            --text-light: #f9f6f2;
+        }
+
+        body {
+            margin: 0;
+            background-color: #faf8ef;
+            font-family: "Clear Sans", "Helvetica Neue", Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none; /* 防止拖曳時選取到文字 */
+        }
+
+        .game-header {
+            width: 90vw;
+            max-width: 400px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .score-box {
+            background: var(--bg-color);
+            padding: 8px 20px;
+            border-radius: 6px;
+            color: white;
+            text-align: center;
+        }
+
+        #score { font-weight: bold; font-size: 20px; }
+
+        .grid-container {
+            width: 90vw;
+            height: 90vw;
+            max-width: 400px;
+            max-height: 400px;
+            background-color: var(--bg-color);
+            border-radius: 8px;
+            padding: 12px;
+            box-sizing: border-box;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 12px;
+            cursor: grab; /* 提示可以抓取 */
+        }
+
+        .grid-container:active { cursor: grabbing; }
+
+        .cell {
+            background-color: var(--grid-bg);
+            border-radius: 4px;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 32px;
+            font-weight: bold;
+            transition: all 0.1s ease;
+        }
+
+        .n-2 { background: #eee4da; color: #776e65; }
+        .n-4 { background: #ede0c8; color: #776e65; }
+        .n-8 { background: #f2b179; color: white; }
+        .n-16 { background: #f59563; color: white; }
+        .n-32 { background: #f67c5f; color: white; }
+        .n-64 { background: #f65e3b; color: white; }
+        .n-128 { background: #edcf72; color: white; font-size: 28px; }
+        .n-256 { background: #edcc61; color: white; font-size: 28px; }
+        .n-512 { background: #edc850; color: white; font-size: 28px; }
+        .n-1024 { background: #edc53f; color: white; font-size: 22px; }
+        .n-2048 { background: #edc22e; color: white; font-size: 22px; }
+
+        .btn-reset {
+            margin-top: 25px;
+            background: #8f7a66;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 6px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-header">
+        <h1 style="margin:0; font-size: 40px; color: var(--text-dark)">2048</h1>
+        <div class="score-box">
+            <div style="font-size: 12px;">SCORE</div>
+            <div id="score">0</div>
+        </div>
+    </div>
+
+    <div class="grid-container" id="grid"></div>
+
+    <button class="btn-reset" onclick="initGame()">Restart Game</button>
+
+    <script>
+        const gridDisplay = document.getElementById('grid');
+        const scoreDisplay = document.getElementById('score');
+        const size = 4;
+        let cells = [];
+        let score = 0;
+
+        function initGame() {
+            gridDisplay.innerHTML = '';
+            cells = [];
+            score = 0;
+            scoreDisplay.innerText = score;
+            for (let i = 0; i < size * size; i++) {
+                let cell = document.createElement('div');
+                cell.className = 'cell';
+                gridDisplay.appendChild(cell);
+                cells.push(cell);
+            }
+            addNumber();
+            addNumber();
+        }
+
+        function addNumber() {
+            let emptyCells = cells.filter(c => c.innerHTML === '');
+            if (emptyCells.length > 0) {
+                let randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                randomCell.innerHTML = Math.random() > 0.1 ? 2 : 4;
+                updateStyles();
+            }
+        }
+
+        function updateStyles() {
+            cells.forEach(cell => {
+                let val = cell.innerHTML;
+                cell.className = 'cell'; 
+                if (val) cell.classList.add('n-' + val);
+            });
+        }
+
+        function slide(row) {
+            let filteredRow = row.filter(num => num);
+            for (let i = 0; i < filteredRow.length - 1; i++) {
+                if (filteredRow[i] === filteredRow[i + 1]) {
+                    filteredRow[i] *= 2;
+                    score += filteredRow[i];
+                    scoreDisplay.innerText = score;
+                    filteredRow.splice(i + 1, 1);
+                }
+            }
+            while (filteredRow.length < size) filteredRow.push(0);
+            return filteredRow;
+        }
+
+        function handleMove(direction) {
+            let hasChanged = false;
+            for (let i = 0; i < size; i++) {
+                let row = [];
+                for (let j = 0; j < size; j++) {
+                    let index = (direction === 'LEFT' || direction === 'RIGHT') ? (i * size + j) : (j * size + i);
+                    row.push(parseInt(cells[index].innerHTML) || 0);
+                }
+
+                if (direction === 'RIGHT' || direction === 'DOWN') row.reverse();
+                let newRow = slide(row);
+                if (direction === 'RIGHT' || direction === 'DOWN') newRow.reverse();
+
+                for (let j = 0; j < size; j++) {
+                    let index = (direction === 'LEFT' || direction === 'RIGHT') ? (i * size + j) : (j * size + i);
+                    let oldVal = cells[index].innerHTML || '0';
+                    let newVal = newRow[j] === 0 ? '' : newRow[j].toString();
+                    if (oldVal !== (newVal || '0')) hasChanged = true;
+                    cells[index].innerHTML = newVal;
+                }
+            }
+            if (hasChanged) setTimeout(addNumber, 100);
+        }
+
+        // --- 核心邏輯：滑動/拖曳判斷 ---
+        let startX, startY;
+
+        // 通用的起始處理
+        function onInputStart(x, y) {
+            startX = x;
+            startY = y;
+        }
+
+        // 通用的結束處理
+        function onInputEnd(endX, endY) {
+            if (!startX || !startY) return;
+            let diffX = endX - startX;
+            let diffY = endY - startY;
+            let threshold = 30; // 拖曳超過 30px 才觸發
+
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                if (Math.abs(diffX) > threshold) handleMove(diffX > 0 ? 'RIGHT' : 'LEFT');
+            } else {
+                if (Math.abs(diffY) > threshold) handleMove(diffY > 0 ? 'DOWN' : 'UP');
+            }
+            startX = startY = null;
+        }
+
+        // 監聽滑鼠拖曳
+        document.addEventListener('mousedown', e => onInputStart(e.clientX, e.clientY));
+        document.addEventListener('mouseup', e => onInputEnd(e.clientX, e.clientY));
+
+        // 監聽手機觸控
+        document.addEventListener('touchstart', e => onInputStart(e.touches[0].clientX, e.touches[0].clientY));
+        document.addEventListener('touchend', e => onInputEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+
+        // 監聽鍵盤
+        document.addEventListener('keyup', e => {
+            if (e.key === 'ArrowLeft') handleMove('LEFT');
+            if (e.key === 'ArrowRight') handleMove('RIGHT');
+            if (e.key === 'ArrowUp') handleMove('UP');
+            if (e.key === 'ArrowDown') handleMove('DOWN');
+        });
+
+        initGame();
+    </script>
+</body>
+</html>
